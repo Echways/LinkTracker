@@ -81,7 +81,7 @@ public sealed class SqlLinkTrackingStore(NpgsqlDataSource dataSource) : ILinkTra
 
         try
         {
-            var linkId = await connection.ExecuteScalarAsync<long>(
+            var stored = await connection.QuerySingleAsync<TrackedLinkRow>(
                 new CommandDefinition(
                     SqlLinkTrackingStoreCommands.GetOrCreateLink,
                     new { url = link.ToString(), normalizedUrl },
@@ -91,7 +91,7 @@ public sealed class SqlLinkTrackingStore(NpgsqlDataSource dataSource) : ILinkTra
             var subscriptionId = await connection.ExecuteScalarAsync<long?>(
                 new CommandDefinition(
                     SqlLinkTrackingStoreCommands.CreateSubscription,
-                    new { chatId, linkId },
+                    new { chatId, linkId = stored.Id },
                     transaction,
                     cancellationToken: ct));
 
@@ -101,7 +101,7 @@ public sealed class SqlLinkTrackingStore(NpgsqlDataSource dataSource) : ILinkTra
                 return null;
             }
 
-            foreach (var tag in cleanedTags)
+            foreach (var tag in cleanedTags.Order(StringComparer.Ordinal))
             {
                 var tagId = await connection.ExecuteScalarAsync<long>(
                     new CommandDefinition(
@@ -122,11 +122,11 @@ public sealed class SqlLinkTrackingStore(NpgsqlDataSource dataSource) : ILinkTra
 
             return new TrackedLinkRecord
             {
-                Id = linkId,
+                Id = stored.Id,
                 Url = link,
                 Tags = cleanedTags,
-                LastUpdatedAt = null,
-                LastEventKey = null
+                LastUpdatedAt = stored.LastUpdatedAt,
+                LastEventKey = stored.LastEventKey
             };
         }
         catch
@@ -145,6 +145,10 @@ public sealed class SqlLinkTrackingStore(NpgsqlDataSource dataSource) : ILinkTra
 
         try
         {
+            // Serialize removal with the link upsert before checking for remaining subscribers.
+            await connection.ExecuteAsync(new CommandDefinition(
+                SqlLinkTrackingStoreCommands.LockLink, new { normalizedUrl }, transaction, cancellationToken: ct));
+
             var row = await connection.QuerySingleOrDefaultAsync<SubscriptionRemovalRow>(
                 new CommandDefinition(
                     SqlLinkTrackingStoreCommands.GetTrackedLinkForSubscriptionRemoval,
@@ -255,7 +259,7 @@ public sealed class SqlLinkTrackingStore(NpgsqlDataSource dataSource) : ILinkTra
                 return null;
             }
 
-            var tagId = await SqlTagsHelper.GetOrCreateTagIdAsync(connection, transaction, tag, ct);
+            var tagId = await SqlTagsHelper.GetOrCreateTagIdAsync(connection, transaction, tag.Trim(), ct);
 
             await SqlTagsHelper.AttachTagAsync(
                 connection,
@@ -283,6 +287,8 @@ public sealed class SqlLinkTrackingStore(NpgsqlDataSource dataSource) : ILinkTra
 
     public async Task<bool> TryRenameTagAsync(long chatId, string tag, string newTag, CancellationToken ct = default)
     {
+        tag = tag.Trim();
+        newTag = newTag.Trim();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
 
@@ -299,6 +305,11 @@ public sealed class SqlLinkTrackingStore(NpgsqlDataSource dataSource) : ILinkTra
             {
                 await transaction.RollbackAsync(ct);
                 return false;
+            }
+
+            if (tag == newTag)
+            {
+                return true;
             }
 
             var newTagId = await SqlTagsHelper.GetOrCreateTagIdAsync(
@@ -340,6 +351,7 @@ public sealed class SqlLinkTrackingStore(NpgsqlDataSource dataSource) : ILinkTra
 
     public async Task<bool> TryDeleteTagAsync(long chatId, string tag, CancellationToken ct = default)
     {
+        tag = tag.Trim();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
 

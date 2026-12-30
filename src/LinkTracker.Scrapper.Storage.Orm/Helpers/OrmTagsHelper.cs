@@ -16,28 +16,16 @@ internal static class OrmTagsHelper
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        var existingTags = await dbContext.Tags
+        await dbContext.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO tags (name)
+            SELECT name FROM unnest({normalizedTagNames}) AS names(name) ORDER BY name COLLATE "C"
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+            """, ct);
+
+        return await dbContext.Tags
             .Where(x => normalizedTagNames.Contains(x.Name))
             .ToDictionaryAsync(x => x.Name, StringComparer.Ordinal, ct);
-
-        var missingTagNames = normalizedTagNames
-            .Where(tagName => !existingTags.ContainsKey(tagName))
-            .ToArray();
-
-        if (missingTagNames.Length > 0)
-        {
-            foreach (var tagName in missingTagNames)
-            {
-                var tagEntity = new TagEntity { Name = tagName };
-
-                dbContext.Tags.Add(tagEntity);
-                existingTags[tagName] = tagEntity;
-            }
-
-            await dbContext.SaveChangesAsync(ct);
-        }
-
-        return existingTags;
     }
 
     public static async Task DeleteOrphanTagByNameAsync(
@@ -45,15 +33,10 @@ internal static class OrmTagsHelper
         string tagName,
         CancellationToken ct)
     {
-        var tagEntity = await dbContext.Tags
-            .Include(x => x.SubscriptionTags)
-            .FirstOrDefaultAsync(x => x.Name == tagName, ct);
-
-        if (tagEntity is null || tagEntity.SubscriptionTags.Count != 0)
-        {
-            return;
-        }
-
-        dbContext.Tags.Remove(tagEntity);
+        await dbContext.Database.ExecuteSqlAsync(
+            $"SELECT id FROM tags WHERE name = {tagName} FOR UPDATE", ct);
+        await dbContext.Tags
+            .Where(x => x.Name == tagName && !x.SubscriptionTags.Any())
+            .ExecuteDeleteAsync(ct);
     }
 }

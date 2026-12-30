@@ -9,6 +9,60 @@ public abstract class LinkTrackingStoreContractTests
     protected abstract Task ExecuteWithSut(Func<ILinkTrackingStore, Task> test);
 
     [Fact]
+    public async Task SharedLink_AddAndRemoveReturnStoredCursor()
+    {
+        await ExecuteWithSut(async sut =>
+        {
+            var url = new Uri("https://github.com/user/repo");
+            await sut.TryRegisterChatAsync(1);
+            await sut.TryRegisterChatAsync(2);
+            var first = await sut.TryAddAsync(1, url, []);
+            await sut.SetCursorAsync(first!.Id, FarFuture, "issue:1");
+
+            var added = await sut.TryAddAsync(2, url, []);
+            var removed = await sut.TryRemoveAsync(2, url);
+            Assert.Equal(FarFuture, added!.LastUpdatedAt);
+            Assert.Equal("issue:1", added.LastEventKey);
+            Assert.Equal("issue:1", removed!.LastEventKey);
+        });
+    }
+
+    [Fact]
+    public async Task RenameToSameName_PreservesTagAndMissingStatus()
+    {
+        await ExecuteWithSut(async sut =>
+        {
+            var url = new Uri("https://github.com/user/repo");
+            await sut.TryRegisterChatAsync(1);
+            await sut.TryAddAsync(1, url, ["alpha"]);
+            Assert.True(await sut.TryRenameTagAsync(1, "alpha", "alpha"));
+            Assert.False(await sut.TryRenameTagAsync(1, "missing", "missing"));
+            Assert.Equal(["alpha"], await sut.GetTagsAsync(1));
+
+            await sut.TryAddTagAsync(1, url, " beta ");
+            Assert.True(await sut.TryRenameTagAsync(1, " beta ", " gamma "));
+            Assert.Equal(["alpha", "gamma"], await sut.GetTagsAsync(1));
+            Assert.True(await sut.TryDeleteTagAsync(1, " gamma "));
+            Assert.True(await sut.TryCreateTagAsync("gamma"));
+        });
+    }
+
+    [Fact]
+    public async Task ConcurrentOperations_HaveOneWinnerPerChatAndSubscription()
+    {
+        await ExecuteWithSut(async sut =>
+        {
+            var url = new Uri("https://github.com/user/repo");
+            var registrations = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => sut.TryRegisterChatAsync(1)));
+            Assert.Single(registrations, registered => registered);
+            var additions = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => sut.TryAddAsync(1, url, ["tag"])));
+            Assert.Single(additions, added => added is not null);
+            var removals = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => sut.TryRemoveAsync(1, url)));
+            Assert.Single(removals, removed => removed is not null);
+        });
+    }
+
+    [Fact]
     public async Task RegisterDeleteAndExists_WorkAsExpected()
     {
         await ExecuteWithSut(async sut =>
