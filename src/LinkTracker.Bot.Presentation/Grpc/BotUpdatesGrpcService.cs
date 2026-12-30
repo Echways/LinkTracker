@@ -2,6 +2,7 @@ using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using LinkTracker.Bot.Application.Updates.Abstractions;
 using LinkTracker.Grpc;
+using LinkTracker.Shared.Contracts.AiAgent;
 using LinkTracker.Shared.Contracts.Bot;
 using Microsoft.Extensions.Logging;
 
@@ -33,7 +34,16 @@ public sealed class BotUpdatesGrpcService(
         try
         {
             await notifier.NotifyAsync(
-                new LinkUpdate { Id = request.Id, Url = new Uri(request.Url), Description = request.Description, TgChatIds = request.TgChatIds.ToArray() },
+                new LinkUpdate
+                {
+                    Id = request.Id,
+                    Url = new Uri(request.Url),
+                    Description = request.Description,
+                    TgChatIds = request.TgChatIds.ToArray(),
+                    Author = request.Author,
+                    Priority = request.HasPriority ? (LinkUpdatePriority)request.Priority : LinkUpdatePriority.Medium,
+                    Kind = (LinkUpdateKind)request.Kind
+                },
                 context.CancellationToken);
 
             logger.LogInformation(

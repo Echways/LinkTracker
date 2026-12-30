@@ -73,6 +73,17 @@ public sealed class KafkaLinkUpdateMessageParserTests
         Assert.Equal("Field 'tgChatIds' must contain at least one chat id.", error);
     }
 
+    [Fact]
+    public void TryValidate_WhenTgChatIdsIsNull_ReturnsError()
+    {
+        var update = new LinkUpdate { Url = CreateValidUpdate().Url, TgChatIds = null! };
+
+        var result = _sut.TryValidate(update, out var error);
+
+        Assert.False(result);
+        Assert.Equal("Field 'tgChatIds' must contain at least one chat id.", error);
+    }
+
     private static LinkUpdate CreateValidUpdate(
         long id = 42,
         Uri? url = null,

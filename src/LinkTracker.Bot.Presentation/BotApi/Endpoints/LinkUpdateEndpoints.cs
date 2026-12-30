@@ -35,7 +35,12 @@ public static class LinkUpdateEndpoints
             return Results.BadRequest(new ApiErrorResponse { Description = "Request body is required.", Code = "invalid_request" });
         }
 
-        if (update.TgChatIds.Count == 0)
+        if (update.Id < 0 || update.Url is not { IsAbsoluteUri: true })
+        {
+            return Results.BadRequest(new ApiErrorResponse { Description = "A non-negative id and an absolute URL are required.", Code = "invalid_request" });
+        }
+
+        if (update.TgChatIds is not { Count: > 0 })
         {
             return Results.BadRequest(new ApiErrorResponse { Description = "Field 'tgChatIds' must contain at least one chat id.", Code = "invalid_request" });
         }

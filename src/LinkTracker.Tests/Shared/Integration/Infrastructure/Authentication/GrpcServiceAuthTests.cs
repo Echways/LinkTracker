@@ -1,9 +1,11 @@
-using Grpc.Core;
 using Grpc.Core.Interceptors;
+using Grpc.Core;
 using Grpc.Net.Client;
 using LinkTracker.Bot.Application.Updates.Abstractions;
 using LinkTracker.Bot.Presentation.Grpc;
 using LinkTracker.Grpc;
+using LinkTracker.Scrapper.Infrastructure.Clients.Bot;
+using LinkTracker.Shared.Contracts.AiAgent;
 using LinkTracker.Shared.Contracts.Bot;
 using LinkTracker.Shared.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -11,6 +13,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 
@@ -32,7 +35,32 @@ public sealed class GrpcServiceAuthTests
 
         await client.SendUpdateAsync(CreateRequest());
 
-        await notifier.Received(1).NotifyAsync(Arg.Any<LinkUpdate>(), Arg.Any<CancellationToken>());
+        await notifier.Received(1).NotifyAsync(
+            Arg.Is<LinkUpdate>(u => u.Priority == LinkUpdatePriority.Medium && u.Kind == LinkUpdateKind.Content),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendUpdate_PreservesSystemReportAndPriority()
+    {
+        var notifier = Substitute.For<ILinkUpdateNotifier>();
+        using var server = CreateServer(notifier);
+        var client = new BotGrpcClient(CreateClient(server, Secret), NullLogger<BotGrpcClient>.Instance);
+
+        await client.SendUpdateAsync(new LinkUpdate
+        {
+            Url = new Uri("https://github.com/user/repo"),
+            TgChatIds = [123],
+            Description = "Report",
+            Author = "service",
+            Priority = LinkUpdatePriority.Low,
+            Kind = LinkUpdateKind.SystemReport
+        });
+
+        await notifier.Received(1).NotifyAsync(
+            Arg.Is<LinkUpdate>(u => u.Priority == LinkUpdatePriority.Low &&
+                                    u.Kind == LinkUpdateKind.SystemReport && u.Author == "service"),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
