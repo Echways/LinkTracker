@@ -32,6 +32,8 @@ cp src/LinkTracker.AiAgent.Api/.env.template src/LinkTracker.AiAgent.Api/.env
 
 Fill in the tokens. Bot and Scrapper authenticate each other with a shared secret, so `SERVICE_AUTH_SECRET` in `deploy/.env` and `ServiceAuth__Secret` in both service files must be identical. The `.env` files are ignored by git.
 
+Compose publishes infrastructure ports on `127.0.0.1` by default. Keep this setting for local development. If you change `LINKTRACKER_BIND_IP` in `deploy/.env`, review the credentials and network access rules first. Kafka still advertises `localhost` to host clients.
+
 ## Run in containers
 
 ```bash
