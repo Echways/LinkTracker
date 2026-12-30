@@ -11,6 +11,9 @@ message LinkUpdateGrpcRequest {
   string url = 2;
   string description = 3;
   repeated int64 tg_chat_ids = 4;
+  string author = 5;
+  optional int32 priority = 6;
+  int32 kind = 7;
 }
 
 service BotUpdatesGrpc {

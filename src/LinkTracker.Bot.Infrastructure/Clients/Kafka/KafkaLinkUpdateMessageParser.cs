@@ -26,7 +26,7 @@ internal sealed class KafkaLinkUpdateMessageParser
             return false;
         }
 
-        if (update.TgChatIds.Count != 0)
+        if (update.TgChatIds is { Count: > 0 })
         {
             return true;
         }

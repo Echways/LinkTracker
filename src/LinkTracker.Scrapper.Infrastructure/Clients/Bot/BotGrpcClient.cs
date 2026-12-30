@@ -23,7 +23,15 @@ internal sealed class BotGrpcClient(
 
         try
         {
-            var request = new LinkUpdateGrpcRequest { Id = update.Id, Url = update.Url.ToString(), Description = update.Description };
+            var request = new LinkUpdateGrpcRequest
+            {
+                Id = update.Id,
+                Url = update.Url.ToString(),
+                Description = update.Description,
+                Author = update.Author,
+                Priority = (int)update.Priority,
+                Kind = (int)update.Kind
+            };
 
             request.TgChatIds.AddRange(update.TgChatIds);
 
