@@ -50,11 +50,14 @@ public sealed class TimeWindowGroupingBufferTests
     [Fact]
     public void Flush_WhenWindowExpired_ReturnsBucket()
     {
-        var buffer = CreateBuffer(1);
+        var clock = new ManualClock();
+        var buffer = CreateBuffer(10, clock);
 
         buffer.Add(42, BuildUpdate(), new CountingAck());
 
-        Thread.Sleep(20);
+        clock.Milliseconds = 9;
+        Assert.Empty(buffer.Flush());
+        clock.Milliseconds = 10;
 
         Assert.Single(buffer.Flush());
     }
@@ -89,10 +92,35 @@ public sealed class TimeWindowGroupingBufferTests
         Assert.True(ack.IsCompleted);
     }
 
-    private static TimeWindowGroupingBuffer CreateBuffer(int windowMs = 60000)
+    [Fact]
+    public void Requeue_KeepsFailedWindowSeparateFromNewMessages()
+    {
+        var clock = new ManualClock();
+        var buffer = CreateBuffer(10, clock);
+        buffer.Add(42, BuildUpdate(1), new CountingAck());
+        clock.Milliseconds = 10;
+        buffer.Add(42, BuildUpdate(2), new CountingAck());
+
+        var closed = Assert.Single(buffer.Flush());
+        buffer.Requeue(closed);
+        var retry = Assert.Single(buffer.Flush());
+
+        Assert.Equal(1, Assert.Single(retry.Updates).Update.Id);
+        Assert.Equal(2, Assert.Single(Assert.Single(buffer.Flush(true)).Updates).Update.Id);
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public long Milliseconds { get; set; }
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => Milliseconds;
+    }
+
+    private static TimeWindowGroupingBuffer CreateBuffer(int windowMs = 60000, TimeProvider? clock = null)
     {
         return new TimeWindowGroupingBuffer(
-            Options.Create(new AiAgentOptions { Grouping = new GroupingOptions { WindowMs = windowMs } }));
+            Options.Create(new AiAgentOptions { Grouping = new GroupingOptions { WindowMs = windowMs } }),
+            clock ?? new ManualClock());
     }
 
     private static ProcessedLinkUpdate BuildUpdate(long id = 1)

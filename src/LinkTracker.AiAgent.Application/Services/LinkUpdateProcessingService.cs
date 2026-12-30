@@ -32,7 +32,7 @@ public sealed class LinkUpdateProcessingService(
         var description = await summarizer.SummarizeAsync(update.Description, ct);
         var priority = prioritizer.Prioritize(description);
 
-        foreach (var chatId in update.TgChatIds)
+        foreach (var chatId in update.TgChatIds.Distinct())
         {
             groupingBuffer.Add(
                 chatId,
@@ -54,7 +54,7 @@ public sealed class LinkUpdateProcessingService(
 
     private async Task PublishSystemReportAsync(LinkUpdate update, CancellationToken ct)
     {
-        foreach (var chatId in update.TgChatIds)
+        foreach (var chatId in update.TgChatIds.Distinct())
         {
             await publisher.PublishAsync(
                 new ProcessedLinkUpdate
