@@ -39,13 +39,13 @@ public sealed class StackOverflowLinkUpdateHandler(
 
         var questionResponse = await stackOverflowClient.GetQuestionAsync(questionId, ct);
 
-        if (questionResponse is null || questionResponse.LastActivityDate <= lastSeenAt)
+        if (questionResponse is null || questionResponse.LastActivityDate < lastSeenAt)
         {
             return [];
         }
 
-        var answersTask = stackOverflowClient.GetAnswersAsync(questionId, ct);
-        var commentsTask = stackOverflowClient.GetCommentsAsync(questionId, ct);
+        var answersTask = stackOverflowClient.GetAnswersAsync(questionId, lastSeenAt, ct);
+        var commentsTask = stackOverflowClient.GetCommentsAsync(questionId, lastSeenAt, ct);
 
         await Task.WhenAll(answersTask, commentsTask);
 

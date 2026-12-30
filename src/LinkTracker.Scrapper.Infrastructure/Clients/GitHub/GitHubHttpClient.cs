@@ -25,25 +25,50 @@ public sealed class GitHubHttpClient(HttpClient httpClient, ScrapperMetrics metr
         CancellationToken ct = default)
     {
         var requestUri =
-            $"/repos/{owner}/{repository}/issues?state=all&sort=updated&direction=desc&per_page={PageSize}";
+            $"/repos/{owner}/{repository}/issues?state=all&sort=created&direction=desc&per_page={PageSize}";
 
         if (since is not null)
         {
-            var sinceValue = since.Value.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+            // Include events sharing the cursor second even with an exclusive since filter.
+            var lowerBound = since.Value > DateTimeOffset.MinValue.AddSeconds(1) ? since.Value.AddSeconds(-1) : since.Value;
+            var sinceValue = lowerBound.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
             requestUri = $"{requestUri}&since={sinceValue}";
         }
 
-        return await SendAsync<List<GitHubIssueResponse>>(requestUri, ct);
+        return await ReadPagesAsync<GitHubIssueResponse>(requestUri, since, x => x.CreatedAt, x => x.Id, ct);
     }
 
     public async Task<IReadOnlyList<GitHubPullRequestResponse>> GetPullRequestsAsync(
         string owner,
         string repository,
+        DateTimeOffset? since = null,
         CancellationToken ct = default)
     {
-        return await SendAsync<List<GitHubPullRequestResponse>>(
-            $"/repos/{owner}/{repository}/pulls?state=all&sort=updated&direction=desc&per_page={PageSize}",
-            ct);
+        return await ReadPagesAsync<GitHubPullRequestResponse>(
+            $"/repos/{owner}/{repository}/pulls?state=all&sort=created&direction=desc&per_page={PageSize}",
+            since, x => x.CreatedAt, x => x.Id, ct);
+    }
+
+    private async Task<IReadOnlyList<T>> ReadPagesAsync<T>(
+        string path, DateTimeOffset? since, Func<T, DateTimeOffset> createdAt, Func<T, long> id, CancellationToken ct)
+    {
+        var items = new List<T>();
+        var seen = new HashSet<long>();
+        for (var page = 1; ; page++)
+        {
+            var batch = await SendAsync<List<T>>($"{path}&page={page}", ct);
+            var count = items.Count;
+            items.AddRange(batch.Where(item => seen.Add(id(item))));
+            if (batch.Count < PageSize || since is null || createdAt(batch[^1]) < since)
+            {
+                return items;
+            }
+
+            if (items.Count == count)
+            {
+                throw new InvalidOperationException("GitHub pagination did not advance.");
+            }
+        }
     }
 
     private async Task<T> SendAsync<T>(string requestUri, CancellationToken ct)

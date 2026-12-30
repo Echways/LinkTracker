@@ -22,14 +22,14 @@ public sealed class RedditLinkUpdateHandler(
     {
         TryParseSubreddit(subscription.Url, out var subreddit);
 
-        var posts = await redditClient.GetNewPostsAsync(subreddit, ct);
+        var posts = await redditClient.GetNewPostsAsync(subreddit, ct: ct);
 
         if (posts.Count == 0)
         {
             return LinkUpdateResultBuilder.NoChanges();
         }
 
-        var newest = posts.MaxBy(x => x.CreatedAt)!;
+        var newest = posts.OrderBy(x => x.CreatedAt).ThenBy(BuildEventKey, StringComparer.Ordinal).Last();
 
         return LinkUpdateResultBuilder.InitialState(newest.CreatedAt, BuildEventKey(newest));
     }
@@ -42,7 +42,7 @@ public sealed class RedditLinkUpdateHandler(
     {
         TryParseSubreddit(subscription.Url, out var subreddit);
 
-        var posts = await redditClient.GetNewPostsAsync(subreddit, ct);
+        var posts = await redditClient.GetNewPostsAsync(subreddit, lastSeenAt, ct);
 
         return posts
             .Select(x => MapPostToEvent(x, subscription.Url))
