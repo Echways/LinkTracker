@@ -6,7 +6,7 @@ public static class ArgsExtractor
     {
         var trimmed = text.Trim();
 
-        var firstSpaceIndex = trimmed.IndexOf(' ');
-        return firstSpaceIndex < 0 ? string.Empty : trimmed[(firstSpaceIndex + 1)..].Trim();
+        var parts = trimmed.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 2 ? parts[1] : string.Empty;
     }
 }

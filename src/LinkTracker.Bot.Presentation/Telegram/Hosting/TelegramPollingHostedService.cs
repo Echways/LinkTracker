@@ -21,7 +21,7 @@ public sealed class TelegramPollingHostedService(
 
         try
         {
-            await receiver.RunAsync(bot, receiverOptions, stoppingToken);
+            await receiver.RunAsync(bot, receiverOptions, stoppingToken, me.Username);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

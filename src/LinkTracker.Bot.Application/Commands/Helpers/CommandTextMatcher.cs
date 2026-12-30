@@ -7,7 +7,7 @@ public static class CommandTextMatcher
         var normalized = text.TrimStart();
         var command = "/" + commandName;
 
-        return normalized.Equals(command, StringComparison.OrdinalIgnoreCase)
-               || normalized.StartsWith(command + " ", StringComparison.OrdinalIgnoreCase);
+        return normalized.StartsWith(command, StringComparison.OrdinalIgnoreCase)
+               && (normalized.Length == command.Length || char.IsWhiteSpace(normalized[command.Length]));
     }
 }

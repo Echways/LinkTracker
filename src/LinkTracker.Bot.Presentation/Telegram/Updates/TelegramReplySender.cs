@@ -10,22 +10,21 @@ public sealed class TelegramReplySender(ITelegramBotClient botClient)
     {
         var markup = BuildMarkup(reply.Buttons);
 
-        if (reply.EditMessageId is { } messageId)
+        var parts = TelegramText.Split(reply.Text).ToArray();
+        for (var index = 0; index < parts.Length; index++)
         {
-            await botClient.EditMessageText(
-                reply.ChatId,
-                messageId,
-                reply.Text,
-                replyMarkup: markup,
-                cancellationToken: ct);
-            return;
+            var keyboard = index == parts.Length - 1 ? markup : null;
+            if (index == 0 && reply.EditMessageId is { } messageId)
+            {
+                await botClient.EditMessageText(
+                    reply.ChatId, messageId, parts[index], replyMarkup: keyboard, cancellationToken: ct);
+            }
+            else
+            {
+                await botClient.SendMessage(
+                    reply.ChatId, parts[index], replyMarkup: keyboard, cancellationToken: ct);
+            }
         }
-
-        await botClient.SendMessage(
-            reply.ChatId,
-            reply.Text,
-            replyMarkup: markup,
-            cancellationToken: ct);
     }
 
     private static InlineKeyboardMarkup? BuildMarkup(IReadOnlyList<MessageButton>? buttons)
