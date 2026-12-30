@@ -30,15 +30,18 @@ public static class TagParser
                 continue;
             }
 
-            if (!tags.Contains(t))
+            if (tags.Contains(t))
             {
-                tags.Add(t);
+                continue;
             }
 
             if (tags.Count >= maxTags)
             {
-                break;
+                invalid.Add(t);
+                continue;
             }
+
+            tags.Add(t);
         }
 
         return (tags, invalid);

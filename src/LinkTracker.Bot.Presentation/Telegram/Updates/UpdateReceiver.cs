@@ -5,10 +5,10 @@ namespace LinkTracker.Bot.Presentation.Telegram.Updates;
 
 public sealed class UpdateReceiver(UpdateMapper updateMapper)
 {
-    public Task RunAsync(ITelegramBotClient botClient, ReceiverOptions receiverOptions, CancellationToken ct)
+    public Task RunAsync(ITelegramBotClient botClient, ReceiverOptions receiverOptions, CancellationToken ct, string? username = null)
     {
         return botClient.ReceiveAsync(
-            updateMapper.HandleUpdateAsync,
+            (client, update, token) => updateMapper.HandleUpdateAsync(client, update, token, username),
             updateMapper.HandleErrorAsync,
             receiverOptions,
             ct

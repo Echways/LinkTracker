@@ -12,9 +12,9 @@ public sealed class UpdateMapper(
     TelegramReplySender replySender,
     ILogger<UpdateMapper> logger)
 {
-    public async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken ct)
+    public async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken ct, string? username = null)
     {
-        var request = Map(update);
+        var request = Map(update, username);
         if (request is null)
         {
             return;
@@ -36,7 +36,7 @@ public sealed class UpdateMapper(
         return Task.CompletedTask;
     }
 
-    private static BotRequest? Map(Update update)
+    internal static BotRequest? Map(Update update, string? username)
     {
         if (update is { Type: UpdateType.Message, Message: { } msg })
         {
@@ -67,8 +67,20 @@ public sealed class UpdateMapper(
                 );
             }
 
-            var token = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries)[0];
-            var cmd = token.TrimStart('/').Split('@', 2)[0];
+            var token = text.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries)[0];
+            var suffix = token.IndexOf('@');
+            if (suffix >= 0)
+            {
+                if (!string.Equals(token[(suffix + 1)..], username, StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                text = text.Remove(suffix, token.Length - suffix);
+                token = token[..suffix];
+            }
+
+            var cmd = token[1..];
 
             return new BotRequest(
                 chatId,

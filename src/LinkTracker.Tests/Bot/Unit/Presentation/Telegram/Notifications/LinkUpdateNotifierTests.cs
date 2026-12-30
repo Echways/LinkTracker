@@ -73,6 +73,27 @@ public sealed class LinkUpdateNotifierTests
         Assert.Equal("Не удалось проверить часть ссылок", text);
     }
 
+    [Theory]
+    [InlineData(4096, 1)]
+    [InlineData(4097, 2)]
+    [InlineData(8193, 3)]
+    public async Task NotifyAsync_SplitsLongReportsWithoutBreakingEmoji(int length, int expected)
+    {
+        var (client, sent) = CreateBotClient();
+        var sut = new LinkUpdateNotifier(client, TestLocalization.CreateLanguages(), TestLocalization.Localizer, Substitute.For<IBotMetrics>());
+        var text = new string('a', 4095) + (length == 4096 ? "!" : "😀" + new string('b', length - 4097));
+
+        await sut.NotifyAsync(new LinkUpdate { Url = Url, Description = text, TgChatIds = [42], Kind = LinkUpdateKind.SystemReport });
+
+        Assert.Equal(expected, sent.Count);
+        Assert.Equal(text, string.Concat(sent));
+        Assert.All(sent, part =>
+        {
+            Assert.InRange(part.Length, 1, 4096);
+            Assert.False(char.IsHighSurrogate(part[^1]));
+        });
+    }
+
     private static (ITelegramBotClient BotClient, List<string> SentTexts) CreateBotClient()
     {
         var botClient = Substitute.For<ITelegramBotClient>();

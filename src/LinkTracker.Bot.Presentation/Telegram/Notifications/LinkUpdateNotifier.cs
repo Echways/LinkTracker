@@ -23,8 +23,11 @@ public sealed class LinkUpdateNotifier(
 
             var message = BuildMessage(update);
 
-            await botClient.SendMessage(chatId, message, cancellationToken: ct);
-            metrics.IncrementSentNotifications();
+            foreach (var part in TelegramText.Split(message))
+            {
+                await botClient.SendMessage(chatId, part, cancellationToken: ct);
+                metrics.IncrementSentNotifications();
+            }
         }
     }
 
