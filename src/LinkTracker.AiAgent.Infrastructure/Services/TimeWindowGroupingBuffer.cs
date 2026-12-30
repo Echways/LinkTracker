@@ -5,16 +5,15 @@ using Microsoft.Extensions.Options;
 
 namespace LinkTracker.AiAgent.Infrastructure.Services;
 
-internal sealed class TimeWindowGroupingBuffer(IOptions<AiAgentOptions> options) : IGroupingBuffer
+internal sealed class TimeWindowGroupingBuffer(IOptions<AiAgentOptions> options, TimeProvider clock) : IGroupingBuffer
 {
-    private readonly Dictionary<long, (List<BufferedLinkUpdate> Updates, DateTimeOffset WindowStart)> _buckets = [];
-    private readonly List<GroupingBucket> _evicted = [];
+    private readonly Dictionary<long, (List<BufferedLinkUpdate> Updates, long WindowStart)> _buckets = [];
+    private readonly List<GroupingBucket> _ready = [];
     private readonly Lock _lock = new();
 
     public void Add(long tgChatId, ProcessedLinkUpdate update, IMessageAck ack)
     {
         var windowMs = options.Value.Grouping.WindowMs;
-        var now = DateTimeOffset.UtcNow;
 
         ack.Retain();
 
@@ -22,17 +21,18 @@ internal sealed class TimeWindowGroupingBuffer(IOptions<AiAgentOptions> options)
 
         lock (_lock)
         {
+            var now = clock.GetTimestamp();
             if (_buckets.TryGetValue(tgChatId, out var bucket))
             {
-                var elapsed = (now - bucket.WindowStart).TotalMilliseconds;
+                var elapsed = clock.GetElapsedTime(bucket.WindowStart, now).TotalMilliseconds;
 
-                if (elapsed <= windowMs)
+                if (elapsed < windowMs)
                 {
                     bucket.Updates.Add(buffered);
                     return;
                 }
 
-                _evicted.Add(new GroupingBucket(tgChatId, bucket.Updates));
+                _ready.Add(new GroupingBucket(tgChatId, bucket.Updates));
             }
 
             _buckets[tgChatId] = ([buffered], now);
@@ -42,16 +42,16 @@ internal sealed class TimeWindowGroupingBuffer(IOptions<AiAgentOptions> options)
     public IReadOnlyList<GroupingBucket> Flush(bool force = false)
     {
         var windowMs = options.Value.Grouping.WindowMs;
-        var now = DateTimeOffset.UtcNow;
         var result = new List<GroupingBucket>();
 
         lock (_lock)
         {
-            result.AddRange(_evicted);
-            _evicted.Clear();
+            var now = clock.GetTimestamp();
+            result.AddRange(_ready);
+            _ready.Clear();
 
             var expiredKeys = _buckets
-                .Where(kv => force || (now - kv.Value.WindowStart).TotalMilliseconds > windowMs)
+                .Where(kv => force || clock.GetElapsedTime(kv.Value.WindowStart, now).TotalMilliseconds >= windowMs)
                 .Select(kv => kv.Key)
                 .ToList();
 
@@ -67,10 +67,10 @@ internal sealed class TimeWindowGroupingBuffer(IOptions<AiAgentOptions> options)
 
     public void Requeue(GroupingBucket bucket)
     {
-        foreach (var buffered in bucket.Updates)
+        lock (_lock)
         {
-            Add(bucket.ChatId, buffered.Update, buffered.Ack);
-            buffered.Ack.Release();
+            // The closed window still owns its acknowledgements. Retry it intact.
+            _ready.Add(bucket);
         }
     }
 }

@@ -105,7 +105,7 @@ public sealed class LinkUpdateProcessingServiceTests
             Url = new Uri("https://github.com/user/repo"),
             Description = "some description",
             Author = "regular-user",
-            TgChatIds = [42, 99]
+            TgChatIds = [42, 99, 42]
         };
 
         _filter.ShouldFilter(update).Returns(false);
@@ -159,7 +159,7 @@ public sealed class LinkUpdateProcessingServiceTests
             Id = 0,
             Url = new Uri("https://github.com/user/repo"),
             Description = "Не удалось проверить часть ссылок: spam",
-            TgChatIds = [42],
+            TgChatIds = [42, 42],
             Kind = LinkUpdateKind.SystemReport
         };
 
@@ -188,7 +188,7 @@ public sealed class LinkUpdateProcessingServiceTests
             Id = 0,
             Url = new Uri("https://github.com/user/repo"),
             Description = "Не удалось проверить часть ссылок",
-            TgChatIds = [42],
+            TgChatIds = [42, 42],
             Kind = LinkUpdateKind.SystemReport
         };
 

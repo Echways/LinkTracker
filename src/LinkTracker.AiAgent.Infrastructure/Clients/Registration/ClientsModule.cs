@@ -11,6 +11,7 @@ using LinkTracker.AiAgent.Infrastructure.Kafka.Serialization;
 using LinkTracker.AiAgent.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace LinkTracker.AiAgent.Infrastructure.Clients.Registration;
@@ -107,6 +108,7 @@ public static class ClientsModule
 
         services.AddSingleton<ILinkUpdatePrioritizer, KeywordLinkUpdatePrioritizer>();
         services.AddSingleton<ILinkUpdateGrouper, WindowLinkUpdateGrouper>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IGroupingBuffer, TimeWindowGroupingBuffer>();
 
         services.AddHostedService<GroupingFlushJob>();
