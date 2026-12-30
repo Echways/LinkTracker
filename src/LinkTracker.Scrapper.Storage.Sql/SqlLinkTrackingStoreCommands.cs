@@ -63,7 +63,7 @@ internal static class SqlLinkTrackingStoreCommands
         VALUES (@url, @normalizedUrl)
         ON CONFLICT (normalized_url)
         DO UPDATE SET url = links.url
-        RETURNING id;
+        RETURNING id, last_updated_at AS LastUpdatedAt, last_event_key AS LastEventKey;
         """;
 
     public const string CreateSubscription =
@@ -73,6 +73,9 @@ internal static class SqlLinkTrackingStoreCommands
         ON CONFLICT (chat_id, link_id) DO NOTHING
         RETURNING id;
         """;
+
+    public const string LockLink =
+        "SELECT id FROM links WHERE normalized_url = @normalizedUrl FOR UPDATE";
 
     public const string GetTrackedLinkForSubscriptionRemoval =
         """
@@ -230,6 +233,7 @@ internal static class SqlLinkTrackingStoreCommands
 
     public const string DeleteOrphanTagByName =
         """
+        SELECT id FROM tags WHERE name = @name FOR UPDATE;
         DELETE FROM tags t
         WHERE t.name = @name
           AND NOT EXISTS (

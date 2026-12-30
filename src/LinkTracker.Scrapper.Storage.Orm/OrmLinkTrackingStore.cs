@@ -12,36 +12,15 @@ public sealed class OrmLinkTrackingStore(IDbContextFactory<AppDbContext> dbConte
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(ct);
 
-        var exists = await dbContext.Chats
-            .AnyAsync(x => x.Id == chatId, ct);
-
-        if (exists)
-        {
-            return false;
-        }
-
-        dbContext.Chats.Add(new ChatEntity { Id = chatId });
-
-        await dbContext.SaveChangesAsync(ct);
-        return true;
+        return await dbContext.Database.ExecuteSqlAsync(
+            $"INSERT INTO chats (id) VALUES ({chatId}) ON CONFLICT DO NOTHING", ct) == 1;
     }
 
     public async Task<bool> TryDeleteChatAsync(long chatId, CancellationToken ct = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(ct);
 
-        var chat = await dbContext.Chats
-            .FirstOrDefaultAsync(x => x.Id == chatId, ct);
-
-        if (chat is null)
-        {
-            return false;
-        }
-
-        dbContext.Chats.Remove(chat);
-        await dbContext.SaveChangesAsync(ct);
-
-        return true;
+        return await dbContext.Chats.Where(x => x.Id == chatId).ExecuteDeleteAsync(ct) == 1;
     }
 
     public async Task<bool> ChatExistsAsync(long chatId, CancellationToken ct = default)
@@ -91,16 +70,12 @@ public sealed class OrmLinkTrackingStore(IDbContextFactory<AppDbContext> dbConte
 
         try
         {
-            var linkEntity = await dbContext.Links
-                .FirstOrDefaultAsync(x => x.NormalizedUrl == normalizedUrl, ct);
-
-            if (linkEntity is null)
-            {
-                linkEntity = new LinkEntity { Url = link.ToString(), NormalizedUrl = normalizedUrl, LastUpdatedAt = null, LastEventKey = null };
-
-                dbContext.Links.Add(linkEntity);
-                await dbContext.SaveChangesAsync(ct);
-            }
+            await dbContext.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO links (url, normalized_url) VALUES ({link.ToString()}, {normalizedUrl})
+                ON CONFLICT (normalized_url) DO UPDATE SET url = links.url
+                """, ct);
+            var linkEntity = await dbContext.Links.SingleAsync(x => x.NormalizedUrl == normalizedUrl, ct);
 
             var subscriptionExists = await dbContext.Subscriptions
                 .AnyAsync(x => x.ChatId == chatId && x.LinkId == linkEntity.Id, ct);
@@ -154,6 +129,9 @@ public sealed class OrmLinkTrackingStore(IDbContextFactory<AppDbContext> dbConte
 
         try
         {
+            await dbContext.Database.ExecuteSqlAsync(
+                $"SELECT id FROM links WHERE normalized_url = {normalizedUrl} FOR UPDATE", ct);
+
             var subscription = await dbContext.Subscriptions
                 .Include(x => x.Link)
                 .Include(x => x.SubscriptionTags)
@@ -167,17 +145,7 @@ public sealed class OrmLinkTrackingStore(IDbContextFactory<AppDbContext> dbConte
                 return null;
             }
 
-            var result = new TrackedLinkRecord
-            {
-                Id = subscription.LinkId,
-                Url = new Uri(subscription.Link.Url),
-                LastUpdatedAt = subscription.Link.LastUpdatedAt,
-                Tags = subscription.SubscriptionTags
-                    .Select(x => x.Tag.Name)
-                    .Distinct()
-                    .ToArray(),
-            };
-
+            var result = ToRecord(subscription);
             var linkId = subscription.LinkId;
 
             var tagNames = subscription.SubscriptionTags
@@ -226,18 +194,8 @@ public sealed class OrmLinkTrackingStore(IDbContextFactory<AppDbContext> dbConte
 
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(ct);
 
-        var exists = await dbContext.Tags
-            .AnyAsync(x => x.Name == normalizedTag, ct);
-
-        if (exists)
-        {
-            return false;
-        }
-
-        dbContext.Tags.Add(new TagEntity { Name = normalizedTag });
-
-        await dbContext.SaveChangesAsync(ct);
-        return true;
+        return await dbContext.Database.ExecuteSqlAsync(
+            $"INSERT INTO tags (name) VALUES ({normalizedTag}) ON CONFLICT DO NOTHING", ct) == 1;
     }
 
     public async Task<IReadOnlyList<string>> GetTagsAsync(long chatId, CancellationToken ct = default)
@@ -263,6 +221,9 @@ public sealed class OrmLinkTrackingStore(IDbContextFactory<AppDbContext> dbConte
 
         try
         {
+            await dbContext.Database.ExecuteSqlAsync(
+                $"SELECT id FROM links WHERE normalized_url = {normalizedUrl} FOR UPDATE", ct);
+
             var subscription = await dbContext.Subscriptions
                 .Include(x => x.Link)
                 .Include(x => x.SubscriptionTags)
@@ -327,6 +288,11 @@ public sealed class OrmLinkTrackingStore(IDbContextFactory<AppDbContext> dbConte
             {
                 await transaction.RollbackAsync(ct);
                 return false;
+            }
+
+            if (cleanedOldTag == cleanedNewTag)
+            {
+                return true;
             }
 
             var tagsByName = await OrmTagsHelper.GetOrCreateTagsAsync(dbContext, [cleanedNewTag], ct);
