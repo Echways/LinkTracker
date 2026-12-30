@@ -8,3 +8,9 @@
 **/.env
 **/.env.*
 !**/.env.template
+
+.aws/
+.codex/
+.agents/
+.nuget/
+**/[Nn]u[Gg]et.[Cc]onfig

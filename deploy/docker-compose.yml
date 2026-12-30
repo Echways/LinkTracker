@@ -21,7 +21,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5434:5432"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:5434:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -35,7 +35,7 @@ services:
     container_name: linktracker-kafka-1
     restart: unless-stopped
     ports:
-      - "9094:9094"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:9094:9094"
     environment:
       <<: *kafka-common-env
       CLUSTER_ID: "5L6g3nShT-eMCtK--X86sw"
@@ -55,7 +55,7 @@ services:
     container_name: linktracker-kafka-2
     restart: unless-stopped
     ports:
-      - "9095:9095"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:9095:9095"
     environment:
       <<: *kafka-common-env
       CLUSTER_ID: "5L6g3nShT-eMCtK--X86sw"
@@ -75,7 +75,7 @@ services:
     container_name: linktracker-kafka-3
     restart: unless-stopped
     ports:
-      - "9096:9096"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:9096:9096"
     environment:
       <<: *kafka-common-env
       CLUSTER_ID: "5L6g3nShT-eMCtK--X86sw"
@@ -135,7 +135,7 @@ services:
       kafka-3:
         condition: service_healthy
     ports:
-      - "8071:8071"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:8071:8071"
     environment:
       SCHEMA_REGISTRY_HOST_NAME: schema-registry
       SCHEMA_REGISTRY_LISTENERS: "http://0.0.0.0:8071"
@@ -160,7 +160,7 @@ services:
         "--protected-mode", "no"
       ]
     ports:
-      - "7379:6379"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:7379:6379"
     volumes:
       - valkey_node_1_data:/data
     healthcheck:
@@ -188,7 +188,7 @@ services:
         "--protected-mode", "no"
       ]
     ports:
-      - "7380:6379"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:7380:6379"
     volumes:
       - valkey_node_2_data:/data
     healthcheck:
@@ -216,7 +216,7 @@ services:
         "--protected-mode", "no"
       ]
     ports:
-      - "7381:6379"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:7381:6379"
     volumes:
       - valkey_node_3_data:/data
     healthcheck:
@@ -410,7 +410,7 @@ services:
     container_name: linktracker-redis-insight
     restart: unless-stopped
     ports:
-      - "5540:5540"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:5540:5540"
     volumes:
       - redis_insight_data:/data
     depends_on:
@@ -422,7 +422,7 @@ services:
     container_name: linktracker-grafana
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:3000:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
@@ -436,7 +436,7 @@ services:
     container_name: linktracker-prometheus
     restart: unless-stopped
     ports:
-      - "9090:9090"
+      - "${LINKTRACKER_BIND_IP:-127.0.0.1}:9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus

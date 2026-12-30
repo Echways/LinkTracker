@@ -32,6 +32,8 @@ cp src/LinkTracker.AiAgent.Api/.env.template src/LinkTracker.AiAgent.Api/.env
 
 Впишите токены. Bot и Scrapper аутентифицируют друг друга общим секретом, поэтому `SERVICE_AUTH_SECRET` в `deploy/.env` и `ServiceAuth__Secret` в файлах обоих сервисов должны совпадать. Файлы `.env` игнорируются git.
 
+По умолчанию Compose публикует порты инфраструктуры на `127.0.0.1`. Для локальной разработки оставьте это значение. Перед изменением `LINKTRACKER_BIND_IP` в `deploy/.env` проверьте пароли и правила сетевого доступа. Kafka по-прежнему сообщает клиентам на хосте адрес `localhost`.
+
 ## Запуск в контейнерах
 
 ```bash
