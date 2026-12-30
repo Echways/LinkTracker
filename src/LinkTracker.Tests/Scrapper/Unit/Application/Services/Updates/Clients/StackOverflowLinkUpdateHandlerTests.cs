@@ -40,10 +40,10 @@ public sealed class StackOverflowLinkUpdateHandlerTests
             .GetQuestionAsync(123, Arg.Any<CancellationToken>());
 
         await stackOverflowClient.DidNotReceive()
-            .GetAnswersAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+            .GetAnswersAsync(Arg.Any<long>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>());
 
         await stackOverflowClient.DidNotReceive()
-            .GetCommentsAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+            .GetCommentsAsync(Arg.Any<long>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -71,10 +71,10 @@ public sealed class StackOverflowLinkUpdateHandlerTests
             .GetQuestionAsync(123, Arg.Any<CancellationToken>());
 
         await stackOverflowClient.DidNotReceive()
-            .GetAnswersAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+            .GetAnswersAsync(Arg.Any<long>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>());
 
         await stackOverflowClient.DidNotReceive()
-            .GetCommentsAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+            .GetCommentsAsync(Arg.Any<long>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class StackOverflowLinkUpdateHandlerTests
         stackOverflowClient.GetQuestionAsync(123, Arg.Any<CancellationToken>())
             .Returns(new StackOverflowQuestionResponse { QuestionId = 123, Title = "How to test this?", Link = new Uri("https://stackoverflow.com/questions/123/how-to-test-this"), LastActivityDateUnix = lastSeenAt.AddMinutes(5).ToUnixTimeSeconds() });
 
-        stackOverflowClient.GetAnswersAsync(123, Arg.Any<CancellationToken>())
+        stackOverflowClient.GetAnswersAsync(123, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns(
             [
                 new StackOverflowAnswerResponse
@@ -101,7 +101,7 @@ public sealed class StackOverflowLinkUpdateHandlerTests
                 }
             ]);
 
-        stackOverflowClient.GetCommentsAsync(123, Arg.Any<CancellationToken>())
+        stackOverflowClient.GetCommentsAsync(123, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns(
             [
                 new StackOverflowCommentResponse
@@ -142,7 +142,7 @@ public sealed class StackOverflowLinkUpdateHandlerTests
 
         if (expectedKind == LinkEventKind.Answer)
         {
-            stackOverflowClient.GetAnswersAsync(123, Arg.Any<CancellationToken>())
+            stackOverflowClient.GetAnswersAsync(123, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
                 .Returns(
                 [
                     new StackOverflowAnswerResponse
@@ -155,15 +155,15 @@ public sealed class StackOverflowLinkUpdateHandlerTests
                     }
                 ]);
 
-            stackOverflowClient.GetCommentsAsync(123, Arg.Any<CancellationToken>())
+            stackOverflowClient.GetCommentsAsync(123, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
                 .Returns(Array.Empty<StackOverflowCommentResponse>());
         }
         else
         {
-            stackOverflowClient.GetAnswersAsync(123, Arg.Any<CancellationToken>())
+            stackOverflowClient.GetAnswersAsync(123, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
                 .Returns(Array.Empty<StackOverflowAnswerResponse>());
 
-            stackOverflowClient.GetCommentsAsync(123, Arg.Any<CancellationToken>())
+            stackOverflowClient.GetCommentsAsync(123, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
                 .Returns(
                 [
                     new StackOverflowCommentResponse
@@ -220,7 +220,7 @@ public sealed class StackOverflowLinkUpdateHandlerTests
         stackOverflowClient.GetQuestionAsync(123, Arg.Any<CancellationToken>())
             .Returns(new StackOverflowQuestionResponse { QuestionId = 123, Title = "How to test this?", Link = new Uri("https://stackoverflow.com/questions/123/how-to-test-this"), LastActivityDateUnix = commentCreatedAt.ToUnixTimeSeconds() });
 
-        stackOverflowClient.GetAnswersAsync(123, Arg.Any<CancellationToken>())
+        stackOverflowClient.GetAnswersAsync(123, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns(
             [
                 new StackOverflowAnswerResponse
@@ -233,7 +233,7 @@ public sealed class StackOverflowLinkUpdateHandlerTests
                 }
             ]);
 
-        stackOverflowClient.GetCommentsAsync(123, Arg.Any<CancellationToken>())
+        stackOverflowClient.GetCommentsAsync(123, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns(
             [
                 new StackOverflowCommentResponse

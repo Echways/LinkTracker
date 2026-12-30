@@ -14,20 +14,37 @@ public sealed class RedditHttpClient(HttpClient httpClient, ScrapperMetrics metr
 
     public async Task<IReadOnlyList<RedditPostResponse>> GetNewPostsAsync(
         string subreddit,
+        DateTimeOffset? since = null,
         CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
 
         try
         {
-            using var response = await httpClient.GetAsync($"/r/{subreddit}/new?limit={PageSize}", ct);
-            response.EnsureSuccessStatusCode();
+            var path = $"/r/{subreddit}/new?limit={PageSize}";
+            var next = path;
+            var cursors = new HashSet<string>();
+            var posts = new List<RedditPostResponse>();
+            while (true)
+            {
+                using var response = await httpClient.GetAsync(next, ct);
+                response.EnsureSuccessStatusCode();
+                var body = await response.Content.ReadFromJsonAsync<RedditListingEnvelope<RedditPostResponse>>(ct)
+                    ?? throw new InvalidOperationException("Reddit returned an empty response body.");
+                posts.AddRange(body.Data.Children.Select(x => x.Data));
+                var after = body.Data.After;
+                if (since is null || string.IsNullOrEmpty(after) || posts.Count == 0 || posts[^1].CreatedAt < since)
+                {
+                    return posts.DistinctBy(x => x.Id).ToArray();
+                }
 
-            var body = await response.Content.ReadFromJsonAsync<RedditListingEnvelope<RedditPostResponse>>(ct);
+                if (!cursors.Add(after))
+                {
+                    throw new InvalidOperationException("Reddit pagination did not advance.");
+                }
 
-            return body is null
-                ? throw new InvalidOperationException("Reddit returned an empty response body.")
-                : body.Data.Children.Select(x => x.Data).ToArray();
+                next = $"{path}&after={Uri.EscapeDataString(after)}";
+            }
         }
         catch
         {

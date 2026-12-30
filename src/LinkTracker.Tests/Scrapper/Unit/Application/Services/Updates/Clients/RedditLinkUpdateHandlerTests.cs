@@ -36,7 +36,7 @@ public sealed class RedditLinkUpdateHandlerTests
     {
         var newestCreatedAt = new DateTimeOffset(2026, 9, 4, 12, 0, 0, TimeSpan.Zero);
 
-        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<CancellationToken>())
+        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns([
                 CreatePost("older", newestCreatedAt.AddHours(-1)),
                 CreatePost("newest", newestCreatedAt)
@@ -57,7 +57,7 @@ public sealed class RedditLinkUpdateHandlerTests
     [Fact]
     public async Task CheckAsync_WhenSubredditHasNoPosts_ReturnsNoChangesWithoutCursor()
     {
-        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<CancellationToken>())
+        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
         var subscription = new TrackedLinkSubscription { Id = 1, Url = new Uri("https://www.reddit.com/r/dotnet"), TgChatIds = [1001L], LastUpdatedAt = null };
@@ -75,7 +75,7 @@ public sealed class RedditLinkUpdateHandlerTests
     {
         var lastSeenAt = new DateTimeOffset(2026, 9, 4, 12, 0, 0, TimeSpan.Zero);
 
-        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<CancellationToken>())
+        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns([
                 CreatePost("seen", lastSeenAt),
                 CreatePost("older", lastSeenAt.AddMinutes(-5))
@@ -97,7 +97,7 @@ public sealed class RedditLinkUpdateHandlerTests
     {
         var lastSeenAt = new DateTimeOffset(2026, 9, 4, 12, 0, 0, TimeSpan.Zero);
 
-        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<CancellationToken>())
+        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns([
                 CreatePost("second", lastSeenAt.AddMinutes(10)),
                 CreatePost("first", lastSeenAt.AddMinutes(5)),
@@ -134,7 +134,7 @@ public sealed class RedditLinkUpdateHandlerTests
     {
         var lastSeenAt = new DateTimeOffset(2026, 9, 4, 12, 0, 0, TimeSpan.Zero);
 
-        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<CancellationToken>())
+        _redditClient.GetNewPostsAsync("dotnet", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns([CreatePost("first", lastSeenAt.AddMinutes(5))]);
 
         var subscription = new TrackedLinkSubscription { Id = 1, Url = new Uri("https://www.reddit.com/r/dotnet"), TgChatIds = [1001L], LastUpdatedAt = lastSeenAt };

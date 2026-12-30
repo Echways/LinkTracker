@@ -15,5 +15,6 @@ public interface IGitHubClient
     Task<IReadOnlyList<GitHubPullRequestResponse>> GetPullRequestsAsync(
         string owner,
         string repository,
+        DateTimeOffset? since = null,
         CancellationToken ct = default);
 }

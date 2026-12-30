@@ -40,7 +40,7 @@ public sealed class GitHubLinkUpdateHandlerTests
             .GetIssuesAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>());
 
         await gitHubClient.DidNotReceive()
-            .GetPullRequestsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .GetPullRequestsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class GitHubLinkUpdateHandlerTests
                 }
             ]);
 
-        gitHubClient.GetPullRequestsAsync("user", "repo", Arg.Any<CancellationToken>())
+        gitHubClient.GetPullRequestsAsync("user", "repo", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns(
             [
                 new GitHubPullRequestResponse
@@ -119,7 +119,7 @@ public sealed class GitHubLinkUpdateHandlerTests
                     }
                 ]);
 
-            gitHubClient.GetPullRequestsAsync("user", "repo", Arg.Any<CancellationToken>())
+            gitHubClient.GetPullRequestsAsync("user", "repo", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
                 .Returns(Array.Empty<GitHubPullRequestResponse>());
         }
         else
@@ -127,7 +127,7 @@ public sealed class GitHubLinkUpdateHandlerTests
             gitHubClient.GetIssuesAsync("user", "repo", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
                 .Returns(Array.Empty<GitHubIssueResponse>());
 
-            gitHubClient.GetPullRequestsAsync("user", "repo", Arg.Any<CancellationToken>())
+            gitHubClient.GetPullRequestsAsync("user", "repo", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
                 .Returns(
                 [
                     new GitHubPullRequestResponse
@@ -207,7 +207,7 @@ public sealed class GitHubLinkUpdateHandlerTests
                 }
             ]);
 
-        gitHubClient.GetPullRequestsAsync("user", "repo", Arg.Any<CancellationToken>())
+        gitHubClient.GetPullRequestsAsync("user", "repo", Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>())
             .Returns(
             [
                 new GitHubPullRequestResponse
