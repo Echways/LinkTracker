@@ -10,30 +10,30 @@ public sealed class KafkaOffsetTrackerTests
     private const string Topic = "link.raw-updates";
 
     [Fact]
-    public void TakeCommittableOffsets_WhenMessageNotReleased_ReturnsNothing()
+    public void GetCommittableOffsets_WhenMessageNotReleased_ReturnsNothing()
     {
         var tracker = new KafkaOffsetTracker();
 
         tracker.Track(CreateResult(0));
 
-        Assert.Empty(tracker.TakeCommittableOffsets());
+        Assert.Empty(tracker.GetCommittableOffsets());
     }
 
     [Fact]
-    public void TakeCommittableOffsets_WhenMessageReleased_ReturnsNextOffset()
+    public void GetCommittableOffsets_WhenMessageReleased_ReturnsNextOffset()
     {
         var tracker = new KafkaOffsetTracker();
 
         tracker.Track(CreateResult(7)).Release();
 
-        var offset = Assert.Single(tracker.TakeCommittableOffsets());
+        var offset = Assert.Single(tracker.GetCommittableOffsets());
 
         Assert.Equal(8, offset.Offset.Value);
         Assert.Equal(Topic, offset.Topic);
     }
 
     [Fact]
-    public void TakeCommittableOffsets_WhenBufferStillHoldsMessage_ReturnsNothing()
+    public void GetCommittableOffsets_WhenBufferStillHoldsMessage_ReturnsNothing()
     {
         var tracker = new KafkaOffsetTracker();
         var ack = tracker.Track(CreateResult(0));
@@ -41,15 +41,15 @@ public sealed class KafkaOffsetTrackerTests
         ack.Retain();
         ack.Release();
 
-        Assert.Empty(tracker.TakeCommittableOffsets());
+        Assert.Empty(tracker.GetCommittableOffsets());
 
         ack.Release();
 
-        Assert.Equal(1, Assert.Single(tracker.TakeCommittableOffsets()).Offset.Value);
+        Assert.Equal(1, Assert.Single(tracker.GetCommittableOffsets()).Offset.Value);
     }
 
     [Fact]
-    public void TakeCommittableOffsets_WhenEarlierMessageStillInFlight_StopsBeforeIt()
+    public void GetCommittableOffsets_WhenEarlierMessageStillInFlight_StopsBeforeIt()
     {
         var tracker = new KafkaOffsetTracker();
 
@@ -57,40 +57,43 @@ public sealed class KafkaOffsetTrackerTests
         tracker.Track(CreateResult(1)).Release();
         tracker.Track(CreateResult(2)).Release();
 
-        Assert.Empty(tracker.TakeCommittableOffsets());
+        Assert.Empty(tracker.GetCommittableOffsets());
 
         first.Release();
 
-        Assert.Equal(3, Assert.Single(tracker.TakeCommittableOffsets()).Offset.Value);
+        Assert.Equal(3, Assert.Single(tracker.GetCommittableOffsets()).Offset.Value);
     }
 
     [Fact]
-    public void TakeCommittableOffsets_WhenNoNewProgress_ReturnsNothingOnSecondCall()
+    public void GetCommittableOffsets_RetriesUntilBrokerConfirms()
     {
         var tracker = new KafkaOffsetTracker();
 
         tracker.Track(CreateResult(0)).Release();
 
-        Assert.Single(tracker.TakeCommittableOffsets());
-        Assert.Empty(tracker.TakeCommittableOffsets());
+        var offsets = tracker.GetCommittableOffsets();
+        Assert.Single(offsets);
+        Assert.Equal(offsets, tracker.GetCommittableOffsets());
+        tracker.MarkCommitted(offsets);
+        Assert.Empty(tracker.GetCommittableOffsets());
     }
 
     [Fact]
-    public void TakeCommittableOffsets_TracksPartitionsIndependently()
+    public void GetCommittableOffsets_TracksPartitionsIndependently()
     {
         var tracker = new KafkaOffsetTracker();
 
         tracker.Track(CreateResult(5, partition: 0));
         tracker.Track(CreateResult(9, partition: 1)).Release();
 
-        var offset = Assert.Single(tracker.TakeCommittableOffsets());
+        var offset = Assert.Single(tracker.GetCommittableOffsets());
 
         Assert.Equal(1, offset.Partition.Value);
         Assert.Equal(10, offset.Offset.Value);
     }
 
     [Fact]
-    public void TakeCommittableOffsets_AfterRevoke_IgnoresStaleAcks()
+    public void GetCommittableOffsets_AfterRevoke_IgnoresStaleAcks()
     {
         var tracker = new KafkaOffsetTracker();
         var ack = tracker.Track(CreateResult(3));
@@ -99,7 +102,7 @@ public sealed class KafkaOffsetTrackerTests
 
         ack.Release();
 
-        Assert.Empty(tracker.TakeCommittableOffsets());
+        Assert.Empty(tracker.GetCommittableOffsets());
     }
 
     private static ConsumeResult<string, byte[]> CreateResult(long offset, int partition = 0)

@@ -52,14 +52,9 @@ internal sealed class GroupingFlushJob(
 
         foreach (var entry in pending)
         {
-            if (!await TryPublishAsync(entry.Bucket, entry.Groups, ct))
+            if (ct.IsCancellationRequested || !await TryPublishAsync(entry.Bucket, entry.Groups, ct))
             {
                 buffer.Requeue(entry.Bucket);
-
-                if (ct.IsCancellationRequested)
-                {
-                    break;
-                }
             }
         }
     }

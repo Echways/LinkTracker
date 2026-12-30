@@ -56,7 +56,7 @@ internal sealed class LinkUpdatesKafkaConsumer(
                     continue;
                 }
 
-                if (result is null)
+                if (result is null || result.IsPartitionEOF)
                 {
                     continue;
                 }
@@ -90,6 +90,7 @@ internal sealed class LinkUpdatesKafkaConsumer(
             if (shouldCommit)
             {
                 TryCommit(result);
+                return;
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -111,6 +112,11 @@ internal sealed class LinkUpdatesKafkaConsumer(
                 result.Partition.Value,
                 result.Offset.Value);
         }
+
+        // Consume advances the local position even when no offset was committed.
+        // Fail closed if Kafka cannot rewind the partition.
+        consumer.Seek(result.TopicPartitionOffset);
+        await Task.Delay(ConsumeErrorBackoff, ct);
     }
 
     private bool TryCommit(ConsumeResult<string, byte[]> result)

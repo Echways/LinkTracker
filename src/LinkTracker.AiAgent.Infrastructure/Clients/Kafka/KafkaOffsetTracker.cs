@@ -29,7 +29,7 @@ internal sealed class KafkaOffsetTracker
         }
     }
 
-    public IReadOnlyList<TopicPartitionOffset> TakeCommittableOffsets()
+    public IReadOnlyList<TopicPartitionOffset> GetCommittableOffsets()
     {
         lock (_lock)
         {
@@ -44,11 +44,24 @@ internal sealed class KafkaOffsetTracker
                     continue;
                 }
 
-                state.LastCommitted = watermark;
                 result.Add(new TopicPartitionOffset(partition, new Offset(watermark + 1)));
             }
 
             return result;
+        }
+    }
+
+    public void MarkCommitted(IEnumerable<TopicPartitionOffset> offsets)
+    {
+        lock (_lock)
+        {
+            foreach (var offset in offsets)
+            {
+                if (_partitions.TryGetValue(offset.TopicPartition, out var state))
+                {
+                    state.LastCommitted = Math.Max(state.LastCommitted, offset.Offset.Value - 1);
+                }
+            }
         }
     }
 
