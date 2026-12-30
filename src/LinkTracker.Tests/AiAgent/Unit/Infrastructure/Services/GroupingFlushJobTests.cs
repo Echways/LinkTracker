@@ -82,6 +82,26 @@ public sealed class GroupingFlushJobTests
         Assert.Equal([20L, 10L], published);
     }
 
+    [Fact]
+    public async Task StopAsync_WhenCancelledDuringPublish_RequeuesAllRemainingWindows()
+    {
+        using var cts = new CancellationTokenSource();
+        var first = new GroupingBucket(1, [new BufferedLinkUpdate(BuildUpdate(), Substitute.For<IMessageAck>())]);
+        var second = new GroupingBucket(2, [new BufferedLinkUpdate(BuildUpdate(2), Substitute.For<IMessageAck>())]);
+        _buffer.Flush(true).Returns([first, second]);
+        _publisher.PublishAsync(Arg.Any<ProcessedLinkUpdate>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            cts.Cancel();
+            return Task.FromCanceled(cts.Token);
+        });
+
+        await CreateJob().StopAsync(cts.Token);
+
+        _buffer.Received(1).Requeue(first);
+        _buffer.Received(1).Requeue(second);
+        await _publisher.Received(1).PublishAsync(Arg.Any<ProcessedLinkUpdate>(), Arg.Any<CancellationToken>());
+    }
+
     private GroupingFlushJob CreateJob()
     {
         return new GroupingFlushJob(

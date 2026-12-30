@@ -93,6 +93,7 @@ internal sealed class RawUpdatesKafkaConsumer(
             if (handled)
             {
                 ack.Release();
+                return;
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -113,11 +114,16 @@ internal sealed class RawUpdatesKafkaConsumer(
                 result.Partition.Value,
                 result.Offset.Value);
         }
+
+        // Consume advances the local position even when no offset was committed.
+        // Fail closed if Kafka cannot rewind the partition.
+        consumer.Seek(result.TopicPartitionOffset);
+        await Task.Delay(ConsumeErrorBackoff, ct);
     }
 
     private void CommitCompleted()
     {
-        var offsets = offsetTracker.TakeCommittableOffsets();
+        var offsets = offsetTracker.GetCommittableOffsets();
 
         if (offsets.Count == 0)
         {
@@ -127,6 +133,7 @@ internal sealed class RawUpdatesKafkaConsumer(
         try
         {
             consumer.Commit(offsets);
+            offsetTracker.MarkCommitted(offsets);
         }
         catch (KafkaException ex)
         {
