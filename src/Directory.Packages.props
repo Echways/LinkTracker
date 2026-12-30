@@ -21,7 +21,6 @@
         <PackageVersion Include="Confluent.SchemaRegistry.Serdes.Avro" Version="$(ConfluentVersion)"/>
         <PackageVersion Include="coverlet.collector" Version="10.1.0"/>
         <PackageVersion Include="Dapper" Version="2.1.89"/>
-        <PackageVersion Include="dbup" Version="5.0.41"/>
         <PackageVersion Include="dbup-postgresql" Version="7.0.1"/>
         <PackageVersion Include="Google.Protobuf" Version="3.36.2"/>
         <PackageVersion Include="Grpc.AspNetCore" Version="$(GrpcVersion)"/>
@@ -58,6 +57,8 @@
         <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0"/>
         <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1"/>
         <PackageVersion Include="StackExchange.Redis" Version="3.4.31"/>
+        <PackageVersion Include="System.Text.Json" Version="10.0.16"/>
+        <PackageVersion Include="YamlDotNet" Version="18.1.2"/>
         <PackageVersion Include="Telegram.Bot" Version="22.10.4"/>
         <PackageVersion Include="Testcontainers" Version="$(TestcontainersVersion)"/>
         <PackageVersion Include="Testcontainers.Kafka" Version="$(TestcontainersVersion)"/>

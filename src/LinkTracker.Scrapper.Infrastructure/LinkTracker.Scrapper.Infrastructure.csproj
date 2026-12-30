@@ -14,7 +14,6 @@
         <PackageReference Include="Apache.Avro"/>
         <PackageReference Include="Confluent.SchemaRegistry"/>
         <PackageReference Include="Confluent.SchemaRegistry.Serdes.Avro"/>
-        <PackageReference Include="dbup"/>
         <PackageReference Include="dbup-postgresql"/>
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions"/>
         <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions"/>
@@ -26,6 +25,7 @@
         <PackageReference Include="Quartz"/>
         <PackageReference Include="Quartz.Extensions.Hosting"/>
         <PackageReference Include="NSwag.AspNetCore"/>
+        <PackageReference Include="YamlDotNet"/>
         <PackageReference Include="Confluent.Kafka"/>
         <PackageReference Include="StackExchange.Redis"/>
     </ItemGroup>
