@@ -39,7 +39,11 @@ internal sealed class OutboxDispatchJob(
             try
             {
                 await botClient.SendUpdateAsync(message.Payload, ct);
-                await outboxStore.MarkProcessedAsync(message.Id, ct);
+                if (!await outboxStore.MarkProcessedAsync(message.Id, message.LeaseToken, ct))
+                {
+                    logger.LogWarning("Ignored stale outbox completion. OutboxMessageId={OutboxMessageId}", message.Id);
+                    continue;
+                }
 
                 metrics.SentUpdates.Add(1);
 
@@ -53,7 +57,11 @@ internal sealed class OutboxDispatchJob(
             }
             catch (Exception ex)
             {
-                await outboxStore.MarkFailedAsync(message.Id, ex.Message, ct);
+                if (!await outboxStore.MarkFailedAsync(message.Id, message.LeaseToken, ex.Message, ct))
+                {
+                    logger.LogWarning(ex, "Ignored stale outbox failure. OutboxMessageId={OutboxMessageId}", message.Id);
+                    continue;
+                }
 
                 logger.LogWarning(
                     ex,

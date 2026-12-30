@@ -4,6 +4,8 @@ namespace LinkTracker.Scrapper.Infrastructure.Outbox.Models;
 
 internal sealed class OutboxMessage
 {
+    public required Guid LeaseToken { get; init; }
+
     public long Id { get; init; }
 
     public LinkUpdate Payload { get; init; } = default!;

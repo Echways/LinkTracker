@@ -36,10 +36,10 @@ public sealed class OutboxDispatchJobTests
         await sut.Execute(context);
 
         await outboxStore.DidNotReceive()
-            .MarkProcessedAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+            .MarkProcessedAsync(Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
 
         await outboxStore.DidNotReceive()
-            .MarkFailedAsync(Arg.Any<long>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .MarkFailedAsync(Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -50,6 +50,7 @@ public sealed class OutboxDispatchJobTests
 
         outboxStore.ClaimUnprocessedBatchAsync(100, 3, Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
             .Returns([message]);
+        outboxStore.MarkProcessedAsync(message.Id, message.LeaseToken, Arg.Any<CancellationToken>()).Returns(true);
 
         var sut = CreateSut(
             outboxStore,
@@ -60,10 +61,10 @@ public sealed class OutboxDispatchJobTests
         await sut.Execute(context);
 
         await outboxStore.Received(1)
-            .MarkProcessedAsync(message.Id, Arg.Any<CancellationToken>());
+            .MarkProcessedAsync(message.Id, message.LeaseToken, Arg.Any<CancellationToken>());
 
         await outboxStore.DidNotReceive()
-            .MarkFailedAsync(Arg.Any<long>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .MarkFailedAsync(Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -74,6 +75,7 @@ public sealed class OutboxDispatchJobTests
 
         outboxStore.ClaimUnprocessedBatchAsync(100, 3, Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
             .Returns([message]);
+        outboxStore.MarkProcessedAsync(message.Id, message.LeaseToken, Arg.Any<CancellationToken>()).Returns(true);
 
         var kafkaWasCalled = false;
 
@@ -97,10 +99,10 @@ public sealed class OutboxDispatchJobTests
         Assert.True(kafkaWasCalled);
 
         await outboxStore.Received(1)
-            .MarkProcessedAsync(message.Id, Arg.Any<CancellationToken>());
+            .MarkProcessedAsync(message.Id, message.LeaseToken, Arg.Any<CancellationToken>());
 
         await outboxStore.DidNotReceive()
-            .MarkFailedAsync(Arg.Any<long>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .MarkFailedAsync(Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -112,6 +114,7 @@ public sealed class OutboxDispatchJobTests
         outboxStore.ClaimUnprocessedBatchAsync(100, 3, Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
             .Returns([message]);
 
+        outboxStore.MarkFailedAsync(message.Id, message.LeaseToken, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         var sut = CreateSut(
             outboxStore,
             CreateTransportClient(
@@ -124,11 +127,11 @@ public sealed class OutboxDispatchJobTests
         await sut.Execute(context);
 
         await outboxStore.DidNotReceive()
-            .MarkProcessedAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+            .MarkProcessedAsync(Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
 
         await outboxStore.Received(1)
             .MarkFailedAsync(
-                message.Id,
+                message.Id, message.LeaseToken,
                 Arg.Is<string>(error => error.Contains("invalid update")),
                 Arg.Any<CancellationToken>());
     }
@@ -158,10 +161,10 @@ public sealed class OutboxDispatchJobTests
             sut.Execute(context));
 
         await outboxStore.DidNotReceive()
-            .MarkProcessedAsync(Arg.Any<long>(), Arg.Any<CancellationToken>());
+            .MarkProcessedAsync(Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
 
         await outboxStore.DidNotReceive()
-            .MarkFailedAsync(Arg.Any<long>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .MarkFailedAsync(Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     private static OutboxDispatchJob CreateSut(
@@ -202,7 +205,7 @@ public sealed class OutboxDispatchJobTests
 
     private static OutboxMessage CreateOutboxMessage()
     {
-        return new OutboxMessage { Id = 1, Payload = new LinkUpdate { Id = 10, Url = new Uri("https://github.com/user/repo"), Description = "Repository updated", TgChatIds = [1001] }, CreatedAt = DateTimeOffset.UtcNow, RetryCount = 0 };
+        return new OutboxMessage { LeaseToken = Guid.NewGuid(), Id = 1, Payload = new LinkUpdate { Id = 10, Url = new Uri("https://github.com/user/repo"), Description = "Repository updated", TgChatIds = [1001] }, CreatedAt = DateTimeOffset.UtcNow, RetryCount = 0 };
     }
 
     private sealed class StubBotTransportClient(

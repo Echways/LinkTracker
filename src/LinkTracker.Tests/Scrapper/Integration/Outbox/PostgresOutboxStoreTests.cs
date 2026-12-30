@@ -94,7 +94,7 @@ public sealed class PostgresOutboxStoreTests(PostgresSqlStorageFixture fixture)
         var before = await sut.ClaimUnprocessedBatchAsync(10, 3, DefaultLock, CancellationToken.None);
         var message = Assert.Single(before);
 
-        await sut.MarkProcessedAsync(message.Id, CancellationToken.None);
+        await sut.MarkProcessedAsync(message.Id, message.LeaseToken, CancellationToken.None);
 
         var after = await sut.ClaimUnprocessedBatchAsync(10, 3, DefaultLock, CancellationToken.None);
 
@@ -115,7 +115,7 @@ public sealed class PostgresOutboxStoreTests(PostgresSqlStorageFixture fixture)
         var before = await sut.ClaimUnprocessedBatchAsync(10, 3, DefaultLock, CancellationToken.None);
         var message = Assert.Single(before);
 
-        await sut.MarkFailedAsync(message.Id, "Bot is unavailable", CancellationToken.None);
+        await sut.MarkFailedAsync(message.Id, message.LeaseToken, "Bot is unavailable", CancellationToken.None);
 
         var after = await sut.ClaimUnprocessedBatchAsync(10, 3, DefaultLock, CancellationToken.None);
         var failed = Assert.Single(after);
@@ -138,9 +138,11 @@ public sealed class PostgresOutboxStoreTests(PostgresSqlStorageFixture fixture)
         var before = await sut.ClaimUnprocessedBatchAsync(10, 3, DefaultLock, CancellationToken.None);
         var message = Assert.Single(before);
 
-        await sut.MarkFailedAsync(message.Id, "first", CancellationToken.None);
-        await sut.MarkFailedAsync(message.Id, "second", CancellationToken.None);
-        await sut.MarkFailedAsync(message.Id, "third", CancellationToken.None);
+        await sut.MarkFailedAsync(message.Id, message.LeaseToken, "first", CancellationToken.None);
+        message = Assert.Single(await sut.ClaimUnprocessedBatchAsync(10, 3, DefaultLock, CancellationToken.None));
+        await sut.MarkFailedAsync(message.Id, message.LeaseToken, "second", CancellationToken.None);
+        message = Assert.Single(await sut.ClaimUnprocessedBatchAsync(10, 3, DefaultLock, CancellationToken.None));
+        await sut.MarkFailedAsync(message.Id, message.LeaseToken, "third", CancellationToken.None);
 
         var after = await sut.ClaimUnprocessedBatchAsync(
             10,
@@ -189,7 +191,40 @@ public sealed class PostgresOutboxStoreTests(PostgresSqlStorageFixture fixture)
 
         Assert.Single(claimed);
         Assert.Single(reclaimed);
-        Assert.Equal(claimed[0].Id, reclaimed[0].Id);
+        var stale = claimed[0];
+        var current = reclaimed[0];
+        Assert.Equal(stale.Id, current.Id);
+        Assert.NotEqual(stale.LeaseToken, current.LeaseToken);
+        var ct = CancellationToken.None;
+        Assert.False(await sut.MarkFailedAsync(stale.Id, stale.LeaseToken, "late", ct));
+        Assert.False(await sut.MarkProcessedAsync(stale.Id, stale.LeaseToken, ct));
+        Assert.Empty(await sut.ClaimUnprocessedBatchAsync(10, 3, DefaultLock, ct));
+        Assert.True(await sut.MarkFailedAsync(current.Id, current.LeaseToken, "retry", ct));
+        Assert.False(await sut.MarkFailedAsync(current.Id, current.LeaseToken, "duplicate", ct));
+        var retry = Assert.Single(await sut.ClaimUnprocessedBatchAsync(10, 3, DefaultLock, ct));
+        Assert.Equal(1, retry.RetryCount);
+        Assert.Equal("retry", retry.Error);
+        Assert.True(await sut.MarkProcessedAsync(retry.Id, retry.LeaseToken, ct));
+        Assert.False(await sut.MarkProcessedAsync(retry.Id, retry.LeaseToken, ct));
+    }
+
+    [Fact]
+    public async Task ClaimUnprocessedBatchAsync_IsolatesMalformedRowsAndBoundsRetries()
+    {
+        await fixture.ResetAsync();
+        var sut = CreateSut();
+        var ct = CancellationToken.None;
+        await using var insert = fixture.DataSource.CreateCommand(
+            """INSERT INTO outbox_messages (payload) VALUES ('null'), ('{"id":"invalid"}'), ('{}')""");
+        await insert.ExecuteNonQueryAsync(ct);
+        await sut.AddAsync(new LinkUpdate { Url = new Uri("https://example.org"), TgChatIds = [1] }, ct);
+
+        var valid = Assert.Single(await sut.ClaimUnprocessedBatchAsync(10, 1, DefaultLock, ct));
+        Assert.Equal("example.org", valid.Payload.Url.Host);
+        await using var count = fixture.DataSource.CreateCommand(
+            "SELECT count(*) FROM outbox_messages WHERE retry_count = 1 AND error IS NOT NULL AND locked_until IS NULL AND lease_token IS NULL");
+        Assert.Equal(3L, await count.ExecuteScalarAsync(ct));
+        Assert.Empty(await sut.ClaimUnprocessedBatchAsync(10, 1, DefaultLock, ct));
     }
 
     private PostgresOutboxStore CreateSut()
