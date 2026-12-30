@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using LinkTracker.Scrapper.Infrastructure.Outbox.Abstractions;
 using LinkTracker.Scrapper.Infrastructure.Outbox.Models;
 using LinkTracker.Scrapper.Infrastructure.Outbox.Sql;
@@ -93,13 +94,23 @@ internal sealed class PostgresOutboxStore(
             await using var reader = await command.ExecuteReaderAsync(ct);
 
             var result = new List<OutboxMessage>();
+            var invalid = new List<(long Id, Guid LeaseToken)>();
 
             while (await reader.ReadAsync(ct))
             {
-                var payload = serializer.Deserialize(reader.GetString(1));
-
-                if (payload is null)
+                LinkUpdate? payload;
+                try
                 {
+                    payload = serializer.Deserialize(reader.GetString(1));
+                }
+                catch (JsonException)
+                {
+                    payload = null;
+                }
+
+                if (payload is not { Url.IsAbsoluteUri: true, TgChatIds.Count: > 0 })
+                {
+                    invalid.Add((reader.GetInt64(0), reader.GetGuid(6)));
                     continue;
                 }
 
@@ -114,8 +125,15 @@ internal sealed class PostgresOutboxStore(
                     Error = await reader.IsDBNullAsync(4, ct)
                         ? null
                         : reader.GetString(4),
-                    RetryCount = reader.GetInt32(5)
+                    RetryCount = reader.GetInt32(5),
+                    LeaseToken = reader.GetGuid(6)
                 });
+            }
+
+            await reader.CloseAsync();
+            foreach (var (id, leaseToken) in invalid)
+            {
+                await MarkFailedAsync(id, leaseToken, "Invalid outbox payload.", ct);
             }
 
             return (IReadOnlyList<OutboxMessage>)result
@@ -125,26 +143,28 @@ internal sealed class PostgresOutboxStore(
         });
     }
 
-    public Task MarkProcessedAsync(long id, CancellationToken ct)
+    public Task<bool> MarkProcessedAsync(long id, Guid leaseToken, CancellationToken ct)
     {
         return MeasureAsync("mark_processed", async () =>
         {
             await using var command = dataSource.CreateCommand(OutboxMessageCommands.MarkProcessed);
             command.Parameters.AddWithValue("id", id);
+            command.Parameters.AddWithValue("leaseToken", leaseToken);
 
-            await command.ExecuteNonQueryAsync(ct);
+            return await command.ExecuteNonQueryAsync(ct) == 1;
         });
     }
 
-    public Task MarkFailedAsync(long id, string error, CancellationToken ct)
+    public Task<bool> MarkFailedAsync(long id, Guid leaseToken, string error, CancellationToken ct)
     {
         return MeasureAsync("mark_failed", async () =>
         {
             await using var command = dataSource.CreateCommand(OutboxMessageCommands.MarkFailed);
             command.Parameters.AddWithValue("id", id);
+            command.Parameters.AddWithValue("leaseToken", leaseToken);
             command.Parameters.AddWithValue("error", error);
 
-            await command.ExecuteNonQueryAsync(ct);
+            return await command.ExecuteNonQueryAsync(ct) == 1;
         });
     }
 

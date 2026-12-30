@@ -20,7 +20,7 @@ internal interface IOutboxStore
         TimeSpan lockDuration,
         CancellationToken ct);
 
-    Task MarkProcessedAsync(long id, CancellationToken ct);
+    Task<bool> MarkProcessedAsync(long id, Guid leaseToken, CancellationToken ct);
 
-    Task MarkFailedAsync(long id, string error, CancellationToken ct);
+    Task<bool> MarkFailedAsync(long id, Guid leaseToken, string error, CancellationToken ct);
 }

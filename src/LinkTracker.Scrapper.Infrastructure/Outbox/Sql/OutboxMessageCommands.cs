@@ -20,7 +20,8 @@ internal static class OutboxMessageCommands
     public const string ClaimUnprocessedBatch =
         """
         UPDATE outbox_messages AS o
-        SET locked_until = now() + make_interval(secs => @lockSeconds)
+        SET lease_token = gen_random_uuid(),
+            locked_until = now() + make_interval(secs => @lockSeconds)
         FROM (
             SELECT id
             FROM outbox_messages
@@ -37,7 +38,8 @@ internal static class OutboxMessageCommands
                   o.created_at,
                   o.processed_at,
                   o.error,
-                  o.retry_count;
+                  o.retry_count,
+                  o.lease_token;
         """;
 
     public const string MarkProcessed =
@@ -45,8 +47,9 @@ internal static class OutboxMessageCommands
         UPDATE outbox_messages
         SET processed_at = now(),
             error = NULL,
-            locked_until = NULL
-        WHERE id = @id;
+            locked_until = NULL,
+            lease_token = NULL
+        WHERE id = @id AND lease_token = @leaseToken AND processed_at IS NULL;
         """;
 
     public const string MarkFailed =
@@ -54,7 +57,8 @@ internal static class OutboxMessageCommands
         UPDATE outbox_messages
         SET error = @error,
             retry_count = retry_count + 1,
-            locked_until = NULL
-        WHERE id = @id;
+            locked_until = NULL,
+            lease_token = NULL
+        WHERE id = @id AND lease_token = @leaseToken AND processed_at IS NULL;
         """;
 }
